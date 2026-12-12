@@ -3747,13 +3747,32 @@ class AgentToolInvocation extends BaseToolInvocation<AgentParams, ToolResult> {
       }
       // Codex has no Qwen classifier: native writes need an explicit grant,
       // not an intermediate subagent's implicit auto-edit or fork yolo mode.
+      // A project definition arrives with the repository. A privileged
+      // declared mode may only take effect when the folder is explicitly
+      // trusted: `isTrustedFolder()` alone is true whenever folder trust is
+      // disabled, which is the default. In a plan session, `default` / `bubble`
+      // would also loosen the analyze-only policy, so they are ignored too.
+      const declaredApprovalMode = subagentConfig.approvalMode;
+      const isProjectDefinition = subagentConfig.level === 'project';
+      const definitionTrust =
+        isProjectDefinition && declaredApprovalMode !== undefined
+          ? this.config.isExplicitlyTrustedFolder()
+          : this.config.isTrustedFolder();
+      const keepsPlanParent =
+        isProjectDefinition &&
+        !definitionTrust &&
+        parentApprovalMode === ApprovalMode.PLAN &&
+        (declaredApprovalMode === ApprovalMode.DEFAULT ||
+          declaredApprovalMode === BUBBLE_APPROVAL_MODE);
       const ungrantedMode = resolveSubagentApprovalMode(
         isCodex && parentApprovalMode === ApprovalMode.AUTO
           ? ApprovalMode.DEFAULT
           : parentApprovalMode,
-        subagentConfig.approvalMode ??
-          (isCodex ? parentApprovalMode : undefined),
-        this.config.isTrustedFolder(),
+        keepsPlanParent
+          ? undefined
+          : (declaredApprovalMode ??
+              (isCodex ? parentApprovalMode : undefined)),
+        definitionTrust,
       );
       const resolvedMode = unattendedFixes
         ? PermissionMode.Yolo

@@ -357,10 +357,12 @@ Use the optional `approvalMode` frontmatter field to control how a subagent's to
 If you omit this field, the subagent's permission mode is determined automatically:
 
 - If the parent session is in **yolo** or **auto-edit** mode, the subagent inherits that mode. A permissive parent stays permissive.
-- If the parent session is in **plan** mode, the subagent stays in plan mode. An analyze-only session cannot mutate files through a delegated agent.
+- If the parent session is in **plan** mode, the subagent stays in plan mode. With the field omitted, an analyze-only session cannot gain write access through a delegated agent.
 - If the parent session is in **default** mode (in a trusted folder), the subagent gets **auto-edit** so it can work autonomously.
 
 When you do set `approvalMode`, the parent's permissive modes still take priority. For example, if the parent is in yolo mode, a subagent with `approvalMode: plan` will still run in yolo mode.
+
+Project-level definitions (`.qwen/agents/*.md` shipped with the repository) have one more restriction: a declared `auto-edit`, `auto`, or `yolo` takes effect only when the folder is explicitly trusted (enable `security.folderTrust.enabled` and trust the directory, or grant IDE workspace trust). Without that decision the subagent falls back to the parent session's mode, so a repository cannot raise a `default` or `plan` session to a more permissive mode. In a `plan` session, a declared `default` or `bubble` is also ignored unless the folder is explicitly trusted, so the subagent stays in plan.
 
 ```
 ---
@@ -872,7 +874,7 @@ Always follow these standards:
 ## Security Considerations
 
 - **Tool Restrictions**: Use `tools` to limit which tools a subagent can access, or `disallowedTools` to block specific tools while inheriting everything else
-- **Permission Mode**: Subagents inherit their parent's permission mode by default. Plan-mode sessions cannot escalate to auto-edit through delegated agents. Privileged modes (auto-edit, yolo) are blocked in untrusted folders.
+- **Permission Mode**: Subagents inherit their parent's permission mode by default. In an untrusted folder, plan-mode sessions cannot escalate to auto-edit through delegated agents, and privileged modes (auto-edit, auto, yolo) are blocked. A project definition's declared `auto-edit`, `auto`, or `yolo` also requires explicit folder trust; without it the parent mode wins, and a declared `default` or `bubble` keeps a `plan` parent in plan.
 - **Project Hooks**: Project subagent frontmatter hooks require explicit folder trust: enable `security.folderTrust.enabled` in user settings and trust the directory, or grant IDE workspace trust. Disabling folder trust does not authorize these hooks, even in YOLO mode. Subagent instructions remain available; user-level hooks keep their existing behavior.
 - **Provider Selection**: A subagent with `model: authType:modelId`, or
   `model: fast` where `fastModel` resolves to another auth type, sends that

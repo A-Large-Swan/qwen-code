@@ -412,6 +412,7 @@ describe('AgentTool', () => {
       getMaxToolCalls: vi.fn().mockReturnValue(-1),
       getAgentsSettings: vi.fn().mockReturnValue({}),
       isTrustedFolder: vi.fn().mockReturnValue(true),
+      isExplicitlyTrustedFolder: vi.fn().mockReturnValue(true),
       isInteractive: vi.fn().mockReturnValue(false),
       getFileFilteringOptions: vi.fn().mockReturnValue({
         respectGitIgnore: true,
@@ -5379,6 +5380,41 @@ describe('AgentTool', () => {
           expect(owner).toBeDefined();
           expect(restore).toHaveBeenCalledWith(owner);
         }
+      },
+    );
+
+    it.each([
+      [DEFAULT, 'auto-edit', DEFAULT],
+      [DEFAULT, 'auto', DEFAULT],
+      [DEFAULT, 'yolo', DEFAULT],
+      [PLAN, 'auto-edit', PLAN],
+      [PLAN, 'auto', PLAN],
+      [PLAN, 'yolo', PLAN],
+      [PLAN, 'default', PLAN],
+      [PLAN, 'bubble', PLAN],
+    ] as const)(
+      'does not let a project definition raise parent=%s approvalMode=%s without explicit folder trust',
+      async (parentMode, approvalMode, expectedMode) => {
+        const strip = vi.fn();
+        const restore = vi.fn();
+        Object.assign(config, {
+          getPermissionManager: () => ({
+            stripDangerousRulesForAutoMode: strip,
+            restoreDangerousRules: restore,
+          }),
+          getPrePlanMode: () => DEFAULT,
+        });
+        vi.mocked(config.getApprovalMode).mockReturnValue(parentMode);
+        vi.mocked(config.isTrustedFolder).mockReturnValue(true);
+        vi.mocked(config.isExplicitlyTrustedFolder).mockReturnValue(false);
+        loadAs({ approvalMode });
+        const result = await launch({
+          description: 'Permission test',
+          prompt: 'Inspect',
+          run_in_background: false,
+        });
+        expect(textOf(result)).toContain('Monitor done');
+        expect(childConfig().getApprovalMode()).toBe(expectedMode);
       },
     );
 
